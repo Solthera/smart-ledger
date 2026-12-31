@@ -659,7 +659,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             children: [
               const _SettingsRow(
                 title: 'Penyimpanan lokal',
-                trailingText: '100% di HP ini',
+                trailingText: '100% di perangkat ini',
                 trailingColor: AppColors.sageInk,
               ),
               const Divider(height: 1, color: AppColors.line),
@@ -837,16 +837,21 @@ class _UpdateCheckSheetState extends ConsumerState<_UpdateCheckSheet> {
       _foundUpdate = null;
     });
     ref.invalidate(availableUpdateProvider);
-    final update = await ref
+    final result = await ref
         .read(appUpdateServiceProvider)
-        .checkForUpdate(AppUpdateService.defaultUpdateRepo);
+        .checkForUpdateDetailed(AppUpdateService.defaultUpdateRepo);
     if (!mounted) return;
     setState(() {
       _checking = false;
-      _foundUpdate = update;
-      _statusText = update != null
-          ? 'Versi baru v${update.latestVersion} tersedia!'
-          : 'Aplikasi sudah menggunakan versi terbaru (v${widget.appVersion}).';
+      _foundUpdate = result.update;
+      if (result.errorMessage != null) {
+        _statusText = result.errorMessage;
+      } else if (result.update != null) {
+        _statusText = 'Versi baru v${result.update!.latestVersion} tersedia!';
+      } else {
+        _statusText =
+            'Aplikasi sudah menggunakan versi terbaru (v${widget.appVersion}).';
+      }
     });
   }
 

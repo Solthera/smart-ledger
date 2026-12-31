@@ -15,6 +15,12 @@ void main() {
       'https://api.github.com/repos/farel/catat-uang/releases/latest',
     );
     expect(
+      AppUpdateService.normalizeSourceUrl(
+        'https://github.com/Solthera/smart-ledger/releases',
+      ),
+      'https://api.github.com/repos/Solthera/smart-ledger/releases/latest',
+    );
+    expect(
       AppUpdateService.normalizeSourceUrl('https://example.com/version.json'),
       'https://example.com/version.json',
     );

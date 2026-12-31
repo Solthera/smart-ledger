@@ -17,6 +17,13 @@ class AppUpdateInfo {
   });
 }
 
+class AppUpdateCheckResult {
+  final AppUpdateInfo? update;
+  final String? errorMessage;
+
+  const AppUpdateCheckResult({this.update, this.errorMessage});
+}
+
 class AppUpdateService {
   static const defaultUpdateRepo = 'Solthera/smart-ledger';
   static const _channel = MethodChannel('com.catatuang/app_updater');
@@ -29,10 +36,19 @@ class AppUpdateService {
     return '1.0.0';
   }
 
-  /// Accepts either "owner/repo" (GitHub Releases) or a full https:// URL.
+  /// Accepts "owner/repo", "https://github.com/owner/repo...", or a direct API/JSON URL.
   static String normalizeSourceUrl(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return '';
+    final ghMatch = RegExp(
+      r'^https?://(?:www\.)?github\.com/([^/\s]+)/([^/\s]+)',
+      caseSensitive: false,
+    ).firstMatch(trimmed);
+    if (ghMatch != null) {
+      final owner = ghMatch.group(1)!;
+      final repo = ghMatch.group(2)!.replaceAll(RegExp(r'\.git$'), '');
+      return 'https://api.github.com/repos/$owner/$repo/releases/latest';
+    }
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
       return trimmed;
     }
@@ -115,25 +131,51 @@ class AppUpdateService {
   }
 
   Future<AppUpdateInfo?> checkForUpdate(String sourceInput) async {
+    final res = await checkForUpdateDetailed(sourceInput);
+    return res.update;
+  }
+
+  Future<AppUpdateCheckResult> checkForUpdateDetailed(
+    String sourceInput,
+  ) async {
     final url = normalizeSourceUrl(sourceInput);
-    if (url.isEmpty) return null;
+    if (url.isEmpty) {
+      return const AppUpdateCheckResult(
+        errorMessage: 'Sumber pembaruan tidak valid.',
+      );
+    }
     final uri = Uri.tryParse(url);
-    if (uri == null || !uri.hasScheme) return null;
+    if (uri == null || !uri.hasScheme) {
+      return const AppUpdateCheckResult(
+        errorMessage: 'URL pembaruan tidak valid.',
+      );
+    }
 
     final current = await getCurrentVersion();
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
     try {
       final req = await client.getUrl(uri);
       req.headers.set('User-Agent', 'CatatUang-Android/$current');
-      req.headers.set('Accept', 'application/json');
+      req.headers.set('Accept', 'application/vnd.github+json');
       final res = await req.close().timeout(const Duration(seconds: 12));
-      if (res.statusCode < 200 || res.statusCode >= 300) return null;
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        return AppUpdateCheckResult(
+          errorMessage: 'Gagal terhubung ke server rilis (HTTP ${res.statusCode}).',
+        );
+      }
       final body = await res.transform(utf8.decoder).join();
       final decoded = jsonDecode(body);
-      if (decoded is! Map<String, dynamic>) return null;
-      return parseManifestJson(decoded, currentVersion: current);
+      if (decoded is! Map<String, dynamic>) {
+        return const AppUpdateCheckResult(
+          errorMessage: 'Format respons rilis tidak dikenali.',
+        );
+      }
+      final update = parseManifestJson(decoded, currentVersion: current);
+      return AppUpdateCheckResult(update: update);
     } catch (_) {
-      return null;
+      return const AppUpdateCheckResult(
+        errorMessage: 'Tidak dapat menghubungi server. Periksa koneksi internet.',
+      );
     } finally {
       client.close(force: true);
     }

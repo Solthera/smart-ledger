@@ -7,6 +7,7 @@ import 'data/repositories/raw_notification_repository.dart';
 import 'data/repositories/transaction_repository.dart';
 import 'data/repositories/wallet_repository.dart';
 import 'services/app_update_service.dart';
+import 'services/book_query_service.dart';
 import 'services/bill_notification_service.dart';
 import 'services/category_rule_service.dart';
 import 'services/data_export_service.dart';
@@ -56,6 +57,10 @@ final billNotificationServiceProvider = Provider<BillNotificationService>(
 
 final appUpdateServiceProvider = Provider<AppUpdateService>(
   (ref) => AppUpdateService(),
+);
+
+final bookQueryEngineProvider = Provider<BookQueryEngine>(
+  (ref) => LocalBookQueryEngine(ref.watch(databaseProvider)),
 );
 
 final walletMapperServiceProvider = Provider<WalletMapperService>(

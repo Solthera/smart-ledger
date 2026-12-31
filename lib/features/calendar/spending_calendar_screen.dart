@@ -4,28 +4,45 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../data/database/app_database.dart';
 import '../../providers.dart';
+import '../../shared/app_routes.dart';
 import '../../shared/formatters.dart';
 import '../../shared/month_picker_sheet.dart';
 import '../../shared/sage_hero_scaffold.dart';
+import '../transaction_detail/detail_screen.dart';
 
 const _weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
-class SpendingCalendarScreen extends ConsumerWidget {
+class SpendingCalendarScreen extends ConsumerStatefulWidget {
   const SpendingCalendarScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SpendingCalendarScreen> createState() =>
+      _SpendingCalendarScreenState();
+}
+
+class _SpendingCalendarScreenState
+    extends ConsumerState<SpendingCalendarScreen> {
+  int? _selectedDay;
+
+  @override
+  Widget build(BuildContext context) {
     final month = ref.watch(selectedMonthProvider);
     final allTx = ref.watch(transactionsStreamProvider).valueOrNull ?? [];
+    final categories = ref.watch(categoriesStreamProvider).valueOrNull ?? [];
+    final wallets = ref.watch(walletsStreamProvider).valueOrNull ?? [];
     final now = DateTime.now();
 
     final spendDays = <int>{};
+    final txByDay = <int, List<Transaction>>{};
     for (final tx in allTx) {
-      if (tx.direction == 'out' &&
-          tx.occurredAt.year == month.year &&
+      if (tx.occurredAt.year == month.year &&
           tx.occurredAt.month == month.month) {
-        spendDays.add(tx.occurredAt.day);
+        txByDay.putIfAbsent(tx.occurredAt.day, () => []).add(tx);
+        if (tx.direction == 'out') {
+          spendDays.add(tx.occurredAt.day);
+        }
       }
     }
 
@@ -38,6 +55,18 @@ class SpendingCalendarScreen extends ConsumerWidget {
         : isCurrentMonth
             ? now.day
             : daysInMonth;
+
+    final effectiveSelectedDay =
+        (_selectedDay != null && _selectedDay! <= daysInMonth)
+            ? _selectedDay
+            : null;
+    final selectedDayTxs = effectiveSelectedDay != null
+        ? (List<Transaction>.from(txByDay[effectiveSelectedDay] ?? [])
+          ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt)))
+        : const <Transaction>[];
+
+    final catById = {for (final c in categories) c.id: c};
+    final walletById = {for (final w in wallets) w.id: w};
 
     // Calculate current consecutive no-spend streak up to activeUpToDay.
     var streak = 0;
@@ -102,6 +131,7 @@ class SpendingCalendarScreen extends ConsumerWidget {
                     );
                     if (picked != null) {
                       ref.read(selectedMonthProvider.notifier).state = picked;
+                      setState(() => _selectedDay = null);
                     }
                   },
                   borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -147,9 +177,20 @@ class SpendingCalendarScreen extends ConsumerWidget {
       sheetBody: ListView(
         padding: const EdgeInsets.all(AppSpacing.xl),
         children: [
-          const Text(
-            'Hari tanpa pengeluaran',
-            style: AppTextStyles.sectionTitle,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Hari tanpa pengeluaran',
+                style: AppTextStyles.sectionTitle,
+              ),
+              Text(
+                'Ketuk tanggal',
+                style: AppTextStyles.caption.copyWith(
+                  color: AppColors.inkMuted,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.lg),
           Row(
@@ -166,6 +207,7 @@ class SpendingCalendarScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           GridView.builder(
+            padding: EdgeInsets.zero,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: firstWeekdayOffset + daysInMonth,
@@ -181,11 +223,15 @@ class SpendingCalendarScreen extends ConsumerWidget {
               final day = index - firstWeekdayOffset + 1;
               final isFuture = isFutureMonth || (isCurrentMonth && day > now.day);
               final isToday = isCurrentMonth && day == now.day;
+              final isSelected = effectiveSelectedDay == day;
               final hasSpend = !isFuture && spendDays.contains(day);
 
               Color bg;
               Color fg;
-              if (isFuture) {
+              if (isSelected) {
+                bg = AppColors.charcoal;
+                fg = AppColors.paper;
+              } else if (isFuture) {
                 bg = AppColors.soft;
                 fg = AppColors.inkMuted;
               } else if (hasSpend) {
@@ -196,20 +242,27 @@ class SpendingCalendarScreen extends ConsumerWidget {
                 fg = AppColors.paper;
               }
 
-              return Container(
-                decoration: BoxDecoration(
-                  color: bg,
-                  shape: BoxShape.circle,
-                  border: isToday
-                      ? Border.all(color: AppColors.charcoal, width: 2)
-                      : null,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  '$day',
-                  style: AppTextStyles.caption.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.w700,
+              return InkWell(
+                key: Key('calendar_day_$day'),
+                onTap: () => setState(() => _selectedDay = day),
+                customBorder: const CircleBorder(),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  decoration: BoxDecoration(
+                    color: bg,
+                    shape: BoxShape.circle,
+                    border: isToday && !isSelected
+                        ? Border.all(color: AppColors.charcoal, width: 2)
+                        : null,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '$day',
+                    style: AppTextStyles.caption.copyWith(
+                      color: fg,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               );
@@ -225,7 +278,167 @@ class SpendingCalendarScreen extends ConsumerWidget {
               _LegendDot(color: AppColors.danger, label: 'Ada pengeluaran'),
             ],
           ),
+          if (effectiveSelectedDay != null) ...[
+            const SizedBox(height: AppSpacing.xl),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Transaksi $effectiveSelectedDay ${formatMonthYear(month)}',
+                  style: AppTextStyles.sectionTitle,
+                ),
+                Text(
+                  '${selectedDayTxs.length} transaksi',
+                  style: AppTextStyles.caption,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            if (selectedDayTxs.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  color: AppColors.soft,
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  border: Border.all(color: AppColors.line),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: AppColors.sageTint,
+                        borderRadius: BorderRadius.circular(AppRadius.input),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        AppIcons.calendar,
+                        size: 18,
+                        color: AppColors.sageInk,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    const Expanded(
+                      child: Text(
+                        'Tidak ada transaksi di tanggal ini.',
+                        style: AppTextStyles.body,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.paper,
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  border: Border.all(color: AppColors.line),
+                ),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < selectedDayTxs.length; i++) ...[
+                      if (i > 0)
+                        const Divider(height: 1, color: AppColors.line),
+                      _CalendarTxRow(
+                        tx: selectedDayTxs[i],
+                        category: catById[selectedDayTxs[i].categoryId],
+                        walletName:
+                            walletById[selectedDayTxs[i].walletId]?.name ??
+                                'Tunai (Cash)',
+                        onTap: () => AppRoutes.pushSlide(
+                          context,
+                          DetailScreen(transactionId: selectedDayTxs[i].id),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _CalendarTxRow extends StatelessWidget {
+  final Transaction tx;
+  final Category? category;
+  final String walletName;
+  final VoidCallback onTap;
+
+  const _CalendarTxRow({
+    required this.tx,
+    required this.category,
+    required this.walletName,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isIn = tx.direction == 'in';
+    final title = tx.merchant?.trim().isNotEmpty == true
+        ? tx.merchant!.trim()
+        : (category?.name ?? 'Transaksi');
+    final timeStr =
+        '${tx.occurredAt.hour.toString().padLeft(2, '0')}.${tx.occurredAt.minute.toString().padLeft(2, '0')}';
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: isIn ? AppColors.sageTint : AppColors.soft,
+                borderRadius: BorderRadius.circular(AppRadius.input),
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                AppIcons.fromName(category?.icon ?? 'circle-dot'),
+                size: 18,
+                color: isIn ? AppColors.sageInk : AppColors.ink,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.sectionTitle.copyWith(fontSize: 14),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${category?.name ?? 'Lainnya'} · $walletName · $timeStr',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.caption,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              formatRupiah(tx.amount, signed: true, direction: tx.direction),
+              style: AppTextStyles.sectionTitle.copyWith(
+                fontSize: 14,
+                color: isIn ? AppColors.sageInk : AppColors.danger,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

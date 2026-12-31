@@ -150,4 +150,40 @@ void main() {
     final allRaw = await repo.watchAll().first;
     expect(allRaw, hasLength(1));
   });
+
+  test('deduplicates Bank Jago push + Gmail email for same QRIS amount within 3 minutes', () async {
+    final txRepo = TransactionRepository(db);
+    final ts = DateTime(2026, 12, 31, 13, 30);
+
+    await NotificationIngest.handle(
+      repo,
+      RawNotificationEvent(
+        deliveryId: 'jago-push-1',
+        packageName: 'com.jago.digitalBanking',
+        title: 'Bank Jago',
+        text: 'Pembayaran QRIS Rp 35.000 di Kopi Kenangan berhasil.',
+        timestamp: ts,
+      ),
+      txRepo: txRepo,
+    );
+    await NotificationIngest.handle(
+      repo,
+      RawNotificationEvent(
+        deliveryId: 'jago-gmail-1',
+        packageName: 'com.google.android.gm',
+        title: 'Bank Jago - Bukti Transaksi QRIS',
+        text:
+            'Pembayaran QRIS sebesar Rp35.000 di Kopi Kenangan. Terima kasih telah menggunakan Bank Jago.',
+        timestamp: ts.add(const Duration(seconds: 12)),
+      ),
+      txRepo: txRepo,
+    );
+
+    final allRaw = await repo.watchAll().first;
+    final allTx = await txRepo.watchAll().first;
+    expect(allRaw, hasLength(1));
+    expect(allTx, hasLength(1));
+    expect(allTx.single.direction, 'out');
+    expect(allTx.single.amount, 35000);
+  });
 }

@@ -157,9 +157,22 @@ class NotificationListenerServiceImpl : NotificationListenerService() {
     if (Regex("""(?i)\b(OTP|one[- ]time (password|code)|kode (verifikasi|rahasia))\b""")
         .containsMatchIn("$title $text")) return
 
-    val fingerprint = "$pkg|$title|$text"
+    val normalizedTitle = title.replace(Regex("""\s+"""), " ").trim().lowercase()
+    val normalizedText = text.replace(Regex("""\s+"""), " ").trim().lowercase()
+    val amountToken = Regex("""(?i)(?:rp\.?|idr)\s*([0-9][0-9.,]*)""")
+      .find("$title $text")?.groupValues?.getOrNull(1)
+      ?.replace(Regex("""[.,]\d{2}$"""), "")
+      ?.replace(Regex("""[^0-9]"""), "") ?: ""
+
     val nowMs = if (sbn.postTime > 0L) sbn.postTime else System.currentTimeMillis()
-    if (isDuplicateRecent(fingerprint, nowMs)) return
+    val contentFingerprint = "$pkg|$normalizedTitle|$normalizedText"
+    if (isDuplicateRecent(contentFingerprint, nowMs)) return
+    val keyFingerprint = if (amountToken.isNotEmpty()) {
+      "key:${sbn.key}|$amountToken"
+    } else {
+      "key:${sbn.key}|${sbn.postTime}"
+    }
+    if (isDuplicateRecent(keyFingerprint, nowMs)) return
 
     val payload = mapOf<String, Any>(
       "deliveryId" to java.util.UUID.randomUUID().toString(),

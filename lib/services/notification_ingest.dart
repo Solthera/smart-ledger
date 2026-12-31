@@ -3,6 +3,7 @@ import 'dart:async';
 import '../data/repositories/bill_reminder_repository.dart';
 import '../data/repositories/raw_notification_repository.dart';
 import '../data/repositories/transaction_repository.dart';
+import '../parser/amount_parser.dart';
 import '../parser/parse_result.dart';
 import '../parser/parser_engine.dart';
 import '../parser/special_event_detector.dart';
@@ -21,11 +22,13 @@ class NotificationIngest {
     WalletMapperService? walletMapper,
     BillReminderRepository? billRepo,
   }) async {
+    final quickAmount = parseRupiahAmount('${e.title} ${e.text}');
     final existingDuplicate = await repo.findRecentDuplicate(
       packageName: e.packageName,
       title: e.title,
       body: e.text,
       receivedAt: e.timestamp,
+      parsedAmount: quickAmount,
     );
     if (existingDuplicate != null) return;
 
@@ -118,6 +121,26 @@ class NotificationIngest {
         }
         await repo.updateStatus(rawId, 'parsed');
       case NeedsReviewResult():
+        // If a matching transaction with the same amount was already recorded
+        // within 5 minutes (e.g. bank app push + Gmail alert), avoid duplicating in Inbox.
+        if (quickAmount != null && quickAmount > 0) {
+          final recentOut = await txRepo.findInWindow(
+            amount: quickAmount,
+            direction: 'out',
+            occurredAt: e.timestamp,
+            window: const Duration(minutes: 5),
+          );
+          final recentIn = await txRepo.findInWindow(
+            amount: quickAmount,
+            direction: 'in',
+            occurredAt: e.timestamp,
+            window: const Duration(minutes: 5),
+          );
+          if (recentOut.isNotEmpty || recentIn.isNotEmpty) {
+            await repo.updateStatus(rawId, 'duplicate');
+            break;
+          }
+        }
         // Remains 'needs_review' so it surfaces in Inbox Review.
         break;
     }

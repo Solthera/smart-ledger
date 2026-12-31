@@ -151,4 +151,31 @@ void main() {
     );
     expect(ambiguousDir, isA<NeedsReviewResult>());
   });
+
+  test('Bank Jago QRIS with Terima kasih or Penerima parses as outgoing', () {
+    final jagoQris = ParserEngine.parse(
+      RawNotificationInput(
+        packageName: 'com.google.android.gm',
+        title: 'Bank Jago - Transaksi QRIS berhasil',
+        body:
+            'Pembayaran QRIS sebesar Rp 25.000 di WARUNG KOPI telah diterima oleh merchant. Terima kasih telah menggunakan Bank Jago.',
+        timestamp: ts,
+      ),
+    );
+    expect(jagoQris, isA<TransactionDraft>());
+    final draft = jagoQris as TransactionDraft;
+    expect(draft.amount, 25000);
+    expect(draft.direction, 'out');
+
+    final jagoBestEffort = ParserEngine.tryBestEffortDraft(
+      RawNotificationInput(
+        packageName: 'com.jago.digitalBanking',
+        title: 'Bank Jago',
+        body: 'Pembayaran QRIS Rp 18.000. Nama Penerima: CAFE. Terima kasih.',
+        timestamp: ts,
+      ),
+    );
+    expect(jagoBestEffort, isNotNull);
+    expect(jagoBestEffort!.direction, 'out');
+  });
 }

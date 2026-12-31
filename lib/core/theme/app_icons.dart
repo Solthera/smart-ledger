@@ -22,6 +22,8 @@ class AppIcons {
   static const chevronDown = LucideIcons.chevronDown;
   static const chevronRight = LucideIcons.chevronRight;
   static const layoutGrid = LucideIcons.layoutGrid;
+  static const messageCircle = LucideIcons.messageCircle;
+  static const send = LucideIcons.sendHorizontal;
 
   static const List<String> selectableCategoryIcons = [
     'utensils',

@@ -27,6 +27,117 @@ class DetailScreen extends ConsumerWidget {
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
   }
 
+  Future<void> _openAttachmentViewer(
+    BuildContext context,
+    String filePath,
+  ) async {
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Tutup foto lampiran',
+      barrierColor: AppColors.charcoal.withValues(alpha: 0.92),
+      transitionDuration: const Duration(milliseconds: 240),
+      pageBuilder: (dialogContext, _, _) => SafeArea(
+        child: Material(
+          color: Colors.transparent,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  onTap: () => Navigator.of(dialogContext).pop(),
+                  behavior: HitTestBehavior.opaque,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.xxl,
+                  ),
+                  child: InteractiveViewer(
+                    minScale: 0.8,
+                    maxScale: 4.0,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                      child: Image.file(
+                        File(filePath),
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: AppSpacing.md,
+                left: AppSpacing.lg,
+                right: AppSpacing.lg,
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.xs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.charcoal.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: Text(
+                        'Lampiran foto',
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.paper,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    InkWell(
+                      key: const Key('attachment_viewer_close'),
+                      onTap: () => Navigator.of(dialogContext).pop(),
+                      customBorder: const CircleBorder(),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: AppColors.charcoal.withValues(alpha: 0.72),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppColors.paper.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: const Icon(
+                          AppIcons.close,
+                          size: 20,
+                          color: AppColors.paper,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      transitionBuilder: (_, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _confirmDelete(
     BuildContext context,
     WidgetRef ref,
@@ -285,21 +396,44 @@ class DetailScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Lampiran struk',
-                          style: AppTextStyles.sectionTitle.copyWith(
-                            fontSize: 13,
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Lampiran struk',
+                              style: AppTextStyles.sectionTitle.copyWith(
+                                fontSize: 13,
+                              ),
+                            ),
+                            if (File(tx.attachmentPath!).existsSync())
+                              Text(
+                                'Ketuk untuk lihat penuh',
+                                style: AppTextStyles.caption.copyWith(
+                                  color: AppColors.sageInk,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                          ],
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         if (File(tx.attachmentPath!).existsSync())
-                          ClipRRect(
+                          InkWell(
+                            key: const Key('detail_attachment_preview'),
+                            onTap: () => _openAttachmentViewer(
+                              context,
+                              tx.attachmentPath!,
+                            ),
                             borderRadius: BorderRadius.circular(AppRadius.input),
-                            child: Image.file(
-                              File(tx.attachmentPath!),
-                              height: 180,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.input,
+                              ),
+                              child: Image.file(
+                                File(tx.attachmentPath!),
+                                height: 180,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                              ),
                             ),
                           )
                         else

@@ -17,6 +17,7 @@ import '../../shared/month_picker_sheet.dart';
 import '../../shared/sage_hero_scaffold.dart';
 import '../analytics/category_detail_screen.dart';
 import '../analytics/monthly_trend_detail_screen.dart';
+import '../ask_book/ask_book_screen.dart';
 import '../bills/bill_reminders_screen.dart';
 import '../calendar/spending_calendar_screen.dart';
 import '../categories/manage_categories_screen.dart';
@@ -167,6 +168,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   _selectTab(3);
+                },
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _QuickActionTile(
+                icon: AppIcons.messageCircle,
+                title: 'Tanya Buku',
+                subtitle: 'Tanya pengeluaran, saldo, atau tagihan',
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  AppRoutes.pushSlide(context, const AskBookScreen());
                 },
               ),
               const SizedBox(height: AppSpacing.sm),

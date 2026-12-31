@@ -151,7 +151,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final filter = ref.watch(historyDirectionFilterProvider);
     final categories = ref.watch(categoriesStreamProvider).valueOrNull ?? [];
     final filterCategories = categories
-        .where((c) => filter == 'in' ? c.type == 'in' : c.type == 'out')
+        .where(
+          (c) => filter == 'all' || filter == 'special'
+              ? (c.type == 'out' || c.type == 'in')
+              : c.type == filter,
+        )
         .toList();
     final categoryFilter = ref.watch(historyCategoryFilterProvider);
     final catNames = {for (final c in categories) c.id: c.name};
@@ -234,26 +238,54 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 children: [
                   _FilterPill(
                     label: 'Semua',
-                    selected: filter == 'all',
-                    onTap: () => ref
-                        .read(historyDirectionFilterProvider.notifier)
-                        .state = 'all',
+                    selected: filter == 'all' && categoryFilter == null,
+                    onTap: () {
+                      ref.read(historyDirectionFilterProvider.notifier).state =
+                          'all';
+                      ref.read(historyCategoryFilterProvider.notifier).state =
+                          null;
+                      if (_searchController.text.isNotEmpty) {
+                        _searchController.clear();
+                      }
+                    },
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   _FilterPill(
                     label: 'Keluar',
                     selected: filter == 'out',
-                    onTap: () => ref
-                        .read(historyDirectionFilterProvider.notifier)
-                        .state = 'out',
+                    onTap: () {
+                      ref.read(historyDirectionFilterProvider.notifier).state =
+                          'out';
+                      if (categoryFilter != null) {
+                        final cat = categories
+                            .where((c) => c.id == categoryFilter)
+                            .firstOrNull;
+                        if (cat != null && cat.type != 'out') {
+                          ref
+                              .read(historyCategoryFilterProvider.notifier)
+                              .state = null;
+                        }
+                      }
+                    },
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   _FilterPill(
                     label: 'Masuk',
                     selected: filter == 'in',
-                    onTap: () => ref
-                        .read(historyDirectionFilterProvider.notifier)
-                        .state = 'in',
+                    onTap: () {
+                      ref.read(historyDirectionFilterProvider.notifier).state =
+                          'in';
+                      if (categoryFilter != null) {
+                        final cat = categories
+                            .where((c) => c.id == categoryFilter)
+                            .firstOrNull;
+                        if (cat != null && cat.type != 'in') {
+                          ref
+                              .read(historyCategoryFilterProvider.notifier)
+                              .state = null;
+                        }
+                      }
+                    },
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   _FilterPill(
