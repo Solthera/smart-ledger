@@ -1,11 +1,9 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_tokens.dart';
-import '../../data/database/app_database.dart';
 import '../../parser/parser_engine.dart';
 import '../../providers.dart';
 import '../../services/app_update_service.dart';
@@ -49,16 +47,208 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     if (mounted) setState(() => _appVersion = v);
   }
 
-  Future<void> _openUpdateConfigSheet() async {
-    final currentUrl =
-        ref.read(updateSourceUrlStreamProvider).valueOrNull ?? '';
+  Future<void> _openUpdateSheet() async {
     await showAppBottomSheet<void>(
       context,
-      builder: (_) => _UpdateSourceSheet(
-        initialSource: currentUrl,
-        appVersion: _appVersion,
+      builder: (_) => _UpdateCheckSheet(appVersion: _appVersion),
+    );
+  }
+
+  Future<void> _openBackupRestoreSheet() async {
+    await showAppBottomSheet<void>(
+      context,
+      builder: (sheetCtx) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          AppSpacing.md,
+          AppSpacing.xl,
+          AppSpacing.xxl,
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.line,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              const Text(
+                'Backup & Restore lokal',
+                style: AppTextStyles.screenTitle,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              const Text(
+                'Simpan cadangan database ke file JSON di HP/Drive atau pulihkan dari file backup sebelumnya.',
+                style: AppTextStyles.caption,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              SizedBox(
+                height: 48,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.charcoal,
+                    foregroundColor: AppColors.paper,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                    ),
+                  ),
+                  onPressed: () async {
+                    Navigator.of(sheetCtx).pop();
+                    await ref
+                        .read(dataExportServiceProvider)
+                        .exportBackupAndShare();
+                  },
+                  child: const Text('Ekspor backup (JSON)'),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              SizedBox(
+                height: 48,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.sageInk,
+                    side: const BorderSide(color: AppColors.sage),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                    ),
+                  ),
+                  onPressed: () async {
+                    Navigator.of(sheetCtx).pop();
+                    final svc = ref.read(dataExportServiceProvider);
+                    final raw = await svc.pickBackupFileContents();
+                    if (raw == null || !mounted) return;
+                    try {
+                      final count = await svc.restoreBackupJson(raw);
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Backup dipulihkan ($count transaksi).',
+                          ),
+                        ),
+                      );
+                    } catch (_) {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('File backup tidak valid.'),
+                        ),
+                      );
+                    }
+                  },
+                  child: const Text('Pulihkan dari file backup'),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
+  }
+
+  Future<void> _exportCsv() async {
+    try {
+      await ref.read(dataExportServiceProvider).exportCsvAndShare();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal mengekspor CSV.')),
+      );
+    }
+  }
+
+  Future<void> _confirmResetAllData() async {
+    final confirmed = await showAppCenterDialog<bool>(
+      context,
+      builder: (dialogCtx) => Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: const BoxDecoration(
+                color: AppColors.dangerTint,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                AppIcons.trash2,
+                size: 22,
+                color: AppColors.danger,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            const Text(
+              'Hapus semua data?',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.sectionTitle,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            const Text(
+              'Semua transaksi, pengingat tagihan, dan kategori custom akan dihapus permanen dari HP ini.',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.caption,
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 44,
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        backgroundColor: AppColors.soft,
+                        foregroundColor: AppColors.inkSecondary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.input),
+                        ),
+                      ),
+                      onPressed: () => Navigator.of(dialogCtx).pop(false),
+                      child: const Text('Batal'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: SizedBox(
+                    height: 44,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.danger,
+                        foregroundColor: AppColors.paper,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.input),
+                        ),
+                      ),
+                      onPressed: () => Navigator.of(dialogCtx).pop(true),
+                      child: const Text('Hapus'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(dataExportServiceProvider).resetAllData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Semua data berhasil direset.')),
+      );
+    }
   }
 
   @override
@@ -475,17 +665,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               const Divider(height: 1, color: AppColors.line),
               _SettingsRow(
                 title: 'Pembaruan aplikasi',
-                subtitle: 'Cek update online via GitHub Releases / URL JSON',
+                subtitle: 'Cek versi terbaru Smart Ledger',
                 trailingText: 'v$_appVersion',
                 trailingColor: AppColors.sageInk,
                 showChevron: true,
-                onTap: _openUpdateConfigSheet,
+                onTap: _openUpdateSheet,
               ),
               const Divider(height: 1, color: AppColors.line),
-              // TODO(Fase lanjutan): implement CSV export.
-              const _SettingsRow(
+              _SettingsRow(
+                title: 'Backup & Restore lokal',
+                subtitle: 'Simpan atau pulihkan cadangan JSON',
+                trailingText: 'Kelola',
+                trailingColor: AppColors.sageInk,
+                showChevron: true,
+                onTap: _openBackupRestoreSheet,
+              ),
+              const Divider(height: 1, color: AppColors.line),
+              _SettingsRow(
                 title: 'Ekspor data (CSV)',
-                badgeText: 'Segera hadir',
+                subtitle: 'Unduh atau bagikan seluruh transaksi',
+                trailingText: 'Ekspor',
+                trailingColor: AppColors.sageInk,
+                showChevron: true,
+                onTap: _exportCsv,
+              ),
+              const Divider(height: 1, color: AppColors.line),
+              _SettingsRow(
+                title: 'Hapus semua data',
+                titleColor: AppColors.danger,
+                onTap: _confirmResetAllData,
               ),
             ],
           ),
@@ -515,6 +723,7 @@ class _SettingsGroup extends StatelessWidget {
 
 class _SettingsRow extends StatelessWidget {
   final String title;
+  final Color? titleColor;
   final String? subtitle;
   final String? trailingText;
   final Color? trailingColor;
@@ -524,6 +733,7 @@ class _SettingsRow extends StatelessWidget {
 
   const _SettingsRow({
     required this.title,
+    this.titleColor,
     this.subtitle,
     this.trailingText,
     this.trailingColor,
@@ -552,7 +762,10 @@ class _SettingsRow extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: AppTextStyles.sectionTitle.copyWith(fontSize: 14),
+                      style: AppTextStyles.sectionTitle.copyWith(
+                        fontSize: 14,
+                        color: titleColor,
+                      ),
                     ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 2),
@@ -603,199 +816,165 @@ class _SettingsRow extends StatelessWidget {
   }
 }
 
-class _UpdateSourceSheet extends ConsumerStatefulWidget {
-  final String initialSource;
+class _UpdateCheckSheet extends ConsumerStatefulWidget {
   final String appVersion;
 
-  const _UpdateSourceSheet({
-    required this.initialSource,
-    required this.appVersion,
-  });
+  const _UpdateCheckSheet({required this.appVersion});
 
   @override
-  ConsumerState<_UpdateSourceSheet> createState() => _UpdateSourceSheetState();
+  ConsumerState<_UpdateCheckSheet> createState() => _UpdateCheckSheetState();
 }
 
-class _UpdateSourceSheetState extends ConsumerState<_UpdateSourceSheet> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.initialSource,
-  );
+class _UpdateCheckSheetState extends ConsumerState<_UpdateCheckSheet> {
   bool _checking = false;
   String? _statusText;
   AppUpdateInfo? _foundUpdate;
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<void> _saveAndCheck() async {
+  Future<void> _checkNow() async {
     setState(() {
       _checking = true;
       _statusText = null;
       _foundUpdate = null;
     });
-    final value = _controller.text.trim();
-    final db = ref.read(databaseProvider);
-    await db
-        .into(db.settings)
-        .insertOnConflictUpdate(
-          SettingsCompanion(
-            key: const Value('update_source_url'),
-            value: Value(value),
-          ),
-        );
     ref.invalidate(availableUpdateProvider);
-
-    if (value.isEmpty) {
-      if (mounted) {
-        setState(() {
-          _checking = false;
-          _statusText = 'Sumber update dikosongkan (mode offline penuh).';
-        });
-      }
-      return;
-    }
-
     final update = await ref
         .read(appUpdateServiceProvider)
-        .checkForUpdate(value);
+        .checkForUpdate(AppUpdateService.defaultUpdateRepo);
     if (!mounted) return;
     setState(() {
       _checking = false;
       _foundUpdate = update;
       _statusText = update != null
           ? 'Versi baru v${update.latestVersion} tersedia!'
-          : 'Sudah menggunakan versi terbaru (v${widget.appVersion}) atau sumber belum tersedia.';
+          : 'Aplikasi sudah menggunakan versi terbaru (v${widget.appVersion}).';
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(
+      padding: const EdgeInsets.fromLTRB(
         AppSpacing.xl,
         AppSpacing.md,
         AppSpacing.xl,
-        MediaQuery.of(context).viewInsets.bottom + AppSpacing.xxl,
+        AppSpacing.xxl,
       ),
       child: SafeArea(
         top: false,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.line,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.line,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
               ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Pembaruan aplikasi',
-                      style: AppTextStyles.screenTitle,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Pembaruan aplikasi',
+                    style: AppTextStyles.screenTitle,
+                  ),
+                ),
+                InkWell(
+                  onTap: () => Navigator.of(context).pop(),
+                  customBorder: const CircleBorder(),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: const BoxDecoration(
+                      color: AppColors.soft,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      AppIcons.close,
+                      size: 18,
+                      color: AppColors.inkSecondary,
                     ),
                   ),
-                  InkWell(
-                    onTap: () => Navigator.of(context).pop(),
-                    customBorder: const CircleBorder(),
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: const BoxDecoration(
-                        color: AppColors.soft,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        AppIcons.close,
-                        size: 18,
-                        color: AppColors.inkSecondary,
-                      ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: BoxDecoration(
+                color: AppColors.sageTint,
+                borderRadius: BorderRadius.circular(AppRadius.card),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Smart Ledger v${widget.appVersion}',
+                    style: AppTextStyles.sectionTitle.copyWith(
+                      color: AppColors.sageInk,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _statusText ??
+                        'Terhubung otomatis ke rilis resmi. Ketuk tombol di bawah untuk memeriksa pembaruan terbaru.',
+                    style: AppTextStyles.caption.copyWith(
+                      color: AppColors.sageInk,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Versi terpasang: v${widget.appVersion}. Isi repo GitHub (mis. username/catat-uang) atau URL version.json untuk mengaktifkan badge Update di Beranda.',
-                style: AppTextStyles.caption,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: _controller,
-                decoration: const InputDecoration(
-                  labelText: 'Repo GitHub / URL manifest update',
-                  hintText: 'Contoh: farel/catat-uang',
-                ),
-              ),
-              if (_statusText != null) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  _statusText!,
-                  style: AppTextStyles.caption.copyWith(
-                    color: _foundUpdate != null
-                        ? AppColors.sageInk
-                        : AppColors.inkSecondary,
-                    fontWeight: FontWeight.w600,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            SizedBox(
+              height: 50,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.charcoal,
+                  foregroundColor: AppColors.paper,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
                   ),
                 ),
-              ],
-              const SizedBox(height: AppSpacing.lg),
+                onPressed: _checking ? null : _checkNow,
+                child: _checking
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.paper,
+                        ),
+                      )
+                    : const Text('Cek pembaruan'),
+              ),
+            ),
+            if (_foundUpdate != null) ...[
+              const SizedBox(height: AppSpacing.sm),
               SizedBox(
                 height: 48,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.charcoal,
-                    foregroundColor: AppColors.paper,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.sageInk,
+                    side: const BorderSide(color: AppColors.sage),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppRadius.chip),
                     ),
                   ),
-                  onPressed: _checking ? null : _saveAndCheck,
-                  child: _checking
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.paper,
-                          ),
-                        )
-                      : const Text('Simpan & cek pembaruan'),
+                  onPressed: () => ref
+                      .read(appUpdateServiceProvider)
+                      .downloadAndInstall(_foundUpdate!.apkUrl),
+                  child: Text('Unduh & Install v${_foundUpdate!.latestVersion}'),
                 ),
               ),
-              if (_foundUpdate != null) ...[
-                const SizedBox(height: AppSpacing.sm),
-                SizedBox(
-                  height: 48,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.sageInk,
-                      side: const BorderSide(color: AppColors.sage),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.chip),
-                      ),
-                    ),
-                    onPressed: () => ref
-                        .read(appUpdateServiceProvider)
-                        .downloadAndInstall(_foundUpdate!.apkUrl),
-                    child: Text('Unduh & Install v${_foundUpdate!.latestVersion}'),
-                  ),
-                ),
-              ],
             ],
-          ),
+          ],
         ),
       ),
     );

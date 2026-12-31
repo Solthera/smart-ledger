@@ -82,42 +82,7 @@ class _ManageCategoriesScreenState
                     ),
                   ),
                 ),
-                InkWell(
-                  key: const Key('categories_add_top_button'),
-                  onTap: () => showCategoryFormSheet(
-                    context,
-                    initialType: _selectedType,
-                  ),
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.paper.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          AppIcons.plus,
-                          size: 13,
-                          color: AppColors.paper,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          'Tambah',
-                          style: AppTextStyles.caption.copyWith(
-                            color: AppColors.paper,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                const SizedBox(width: 64),
               ],
             ),
             const SizedBox(height: AppSpacing.md),

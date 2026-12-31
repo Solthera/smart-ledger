@@ -64,6 +64,8 @@ void main() {
     expect(find.text('Lihat semua'), findsOneWidget);
 
     // Open P3 Category Picker via Lihat semua
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -180));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Lihat semua'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -73,7 +75,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     // Switch back to Beranda and open P2 Month Picker
-    await tester.tap(find.text('Beranda'));
+    await tester.tap(find.byKey(const Key('nav_tab_beranda')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(const Key('home_month_chip')));

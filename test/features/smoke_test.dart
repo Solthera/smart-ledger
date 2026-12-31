@@ -62,7 +62,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       // 4. Switch to Riwayat tab -> verify item -> open Detail -> delete via P5
-      await tester.tap(find.text('Riwayat'));
+      await tester.tap(find.byKey(const Key('nav_tab_riwayat')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Kopi Kenangan'), findsOneWidget);

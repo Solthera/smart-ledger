@@ -151,39 +151,7 @@ class ManageWalletsScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
-                InkWell(
-                  key: const Key('wallets_add_top_button'),
-                  onTap: () => showWalletFormSheet(context),
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.paper.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          AppIcons.plus,
-                          size: 13,
-                          color: AppColors.paper,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          'Tambah',
-                          style: AppTextStyles.caption.copyWith(
-                            color: AppColors.paper,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                const SizedBox(width: 64),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -282,7 +250,21 @@ class ManageWalletsScreen extends ConsumerWidget {
                                         ],
                                       ),
                                     ),
-                                    if (canDelete)
+                                    if (canDelete) ...[
+                                      IconButton(
+                                        key: Key('wallet_edit_${wallet.id}'),
+                                        onPressed: () => showWalletFormSheet(
+                                          context,
+                                          existing: wallet,
+                                          currentBalance: bal,
+                                          canDelete: canDelete,
+                                        ),
+                                        icon: const Icon(
+                                          AppIcons.pencil,
+                                          size: 16,
+                                          color: AppColors.inkMuted,
+                                        ),
+                                      ),
                                       IconButton(
                                         key: Key('wallet_delete_${wallet.id}'),
                                         onPressed: () =>
@@ -292,8 +274,8 @@ class ManageWalletsScreen extends ConsumerWidget {
                                           size: 18,
                                           color: AppColors.danger,
                                         ),
-                                      )
-                                    else
+                                      ),
+                                    ] else
                                       const Padding(
                                         padding: EdgeInsets.all(8),
                                         child: Icon(

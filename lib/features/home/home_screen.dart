@@ -37,9 +37,42 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with SingleTickerProviderStateMixin {
   int _tabIndex = 0;
+  int _previousTabIndex = 0;
+  int _slideDirection = 1;
   bool _showExpenseMode = false;
+  late final AnimationController _tabController =
+      AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 280),
+        value: 1.0,
+      )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() {});
+        }
+      });
+  late final Animation<double> _tabCurve = CurvedAnimation(
+    parent: _tabController,
+    curve: Curves.easeOutCubic,
+  );
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  void _selectTab(int nextIndex) {
+    if (nextIndex == _tabIndex) return;
+    setState(() {
+      _previousTabIndex = _tabIndex;
+      _slideDirection = nextIndex > _tabIndex ? 1 : -1;
+      _tabIndex = nextIndex;
+    });
+    _tabController.forward(from: 0.0);
+  }
 
   void _openQuickSheet() {
     showAppBottomSheet<void>(
@@ -133,7 +166,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 subtitle: 'Atur jadwal tagihan rutin',
                 onTap: () {
                   Navigator.of(sheetContext).pop();
-                  setState(() => _tabIndex = 3);
+                  _selectTab(3);
                 },
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -155,61 +188,101 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final Widget body;
-    switch (_tabIndex) {
-      case 0:
-        body = _BerandaTab(
-          key: const ValueKey('tab_beranda'),
-          showExpenseMode: _showExpenseMode,
-          onToggleMode: (v) => setState(() => _showExpenseMode = v),
-          onOpenCategoryHistory: (categoryId) {
-            ref.read(historyDirectionFilterProvider.notifier).state = 'all';
-            ref.read(historyCategoryFilterProvider.notifier).state = categoryId;
-            setState(() => _tabIndex = 1);
-          },
-          onOpenDirectionHistory: (direction) {
-            ref.read(historyCategoryFilterProvider.notifier).state = null;
-            ref.read(historyDirectionFilterProvider.notifier).state = direction;
-            setState(() => _tabIndex = 1);
-          },
-          bridge: widget.bridge,
-        );
-        break;
-      case 1:
-        body = const HistoryScreen(key: ValueKey('tab_riwayat'));
-        break;
-      case 2:
-        body = const InboxScreen(key: ValueKey('tab_inbox'));
-        break;
-      default:
-        body = const BillRemindersScreen(key: ValueKey('tab_tagihan'));
-        break;
-    }
+    final tabs = <Widget>[
+      _BerandaTab(
+        key: const ValueKey('tab_beranda'),
+        showExpenseMode: _showExpenseMode,
+        onToggleMode: (v) => setState(() => _showExpenseMode = v),
+        onOpenCategoryHistory: (categoryId) {
+          ref.read(historyDirectionFilterProvider.notifier).state = 'all';
+          ref.read(historyCategoryFilterProvider.notifier).state = categoryId;
+          _selectTab(1);
+        },
+        onOpenDirectionHistory: (direction) {
+          ref.read(historyCategoryFilterProvider.notifier).state = null;
+          ref.read(historyDirectionFilterProvider.notifier).state = direction;
+          _selectTab(1);
+        },
+        bridge: widget.bridge,
+      ),
+      const HistoryScreen(key: ValueKey('tab_riwayat')),
+      const InboxScreen(key: ValueKey('tab_inbox')),
+      const BillRemindersScreen(key: ValueKey('tab_tagihan')),
+    ];
+
+    final isAnimating = _tabController.isAnimating;
+    final orderedIndices = <int>[
+      for (var i = 0; i < tabs.length; i++)
+        if (i != _tabIndex && i != _previousTabIndex) i,
+      if (_previousTabIndex != _tabIndex) _previousTabIndex,
+      _tabIndex,
+    ];
 
     return Scaffold(
       backgroundColor: AppColors.paper,
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 280),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 0.015),
-              end: Offset.zero,
-            ).animate(
-              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          for (final i in orderedIndices)
+            _buildTabLayer(
+              index: i,
+              child: tabs[i],
+              isAnimating: isAnimating,
             ),
-            child: child,
-          ),
-        ),
-        child: body,
+        ],
       ),
       bottomNavigationBar: AppBottomNav(
         currentIndex: _tabIndex,
-        onTap: (i) => setState(() => _tabIndex = i),
+        inboxBadgeCount:
+            ref.watch(needsReviewNotificationsProvider).valueOrNull?.length ?? 0,
+        onTap: _selectTab,
         onFabTap: _openQuickSheet,
+      ),
+    );
+  }
+
+  Widget _buildTabLayer({
+    required int index,
+    required Widget child,
+    required bool isAnimating,
+  }) {
+    final isActive = index == _tabIndex;
+    final isOutgoing =
+        isAnimating && index == _previousTabIndex && _previousTabIndex != _tabIndex;
+    final isVisible = isActive || isOutgoing;
+
+    final Animation<double> opacity = (isActive && isAnimating)
+        ? _tabCurve
+        : const AlwaysStoppedAnimation<double>(1.0);
+    final Animation<Offset> offset = (isActive && isAnimating)
+        ? Tween<Offset>(
+            begin: Offset(_slideDirection * 0.055, 0),
+            end: Offset.zero,
+          ).animate(_tabCurve)
+        : isOutgoing
+            ? Tween<Offset>(
+                begin: Offset.zero,
+                end: Offset(-_slideDirection * 0.03, 0),
+              ).animate(_tabCurve)
+            : const AlwaysStoppedAnimation<Offset>(Offset.zero);
+
+    return KeyedSubtree(
+      key: ValueKey('tab_slot_$index'),
+      child: Offstage(
+        offstage: !isVisible,
+        child: TickerMode(
+          enabled: isVisible,
+          child: IgnorePointer(
+            ignoring: !isActive,
+            child: FadeTransition(
+              opacity: opacity,
+              child: SlideTransition(
+                position: offset,
+                child: RepaintBoundary(child: child),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -429,21 +502,14 @@ class _BerandaTab extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 240),
-                      switchInCurve: Curves.easeOutCubic,
-                      child: Text(
-                        isEmpty
-                            ? 'Rp 0'
-                            : formatRupiah(
-                                showExpenseMode ? totalOut : netBalance,
-                              ),
-                        key: ValueKey(
-                          '${showExpenseMode}_${isEmpty ? 0 : (showExpenseMode ? totalOut : netBalance)}',
-                        ),
-                        style: AppTextStyles.heroAmount.copyWith(
-                          color: AppColors.paper,
-                        ),
+                    Text(
+                      isEmpty
+                          ? 'Rp 0'
+                          : formatRupiah(
+                              showExpenseMode ? totalOut : netBalance,
+                            ),
+                      style: AppTextStyles.heroAmount.copyWith(
+                        color: AppColors.paper,
                       ),
                     ),
                   ],
@@ -907,6 +973,7 @@ class _CategoryBreakdownSheet extends StatelessWidget {
           const Text('Belum ada kategori', style: AppTextStyles.body)
         else
           GridView.builder(
+            padding: EdgeInsets.zero,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: displayCats.length,

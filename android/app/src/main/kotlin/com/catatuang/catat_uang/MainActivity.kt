@@ -18,6 +18,8 @@ import java.io.FileOutputStream
 class MainActivity : FlutterActivity() {
   private var sharedImageSink: EventChannel.EventSink? = null
   private var pendingSharedImagePath: String? = null
+  private var pendingBackupPickerResult: MethodChannel.Result? = null
+  private val backupPickRequestCode = 3031
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -129,6 +131,70 @@ class MainActivity : FlutterActivity() {
           else -> result.notImplemented()
         }
       }
+
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.catatuang/data_io")
+      .setMethodCallHandler { call, result ->
+        when (call.method) {
+          "shareFile" -> {
+            val path = call.argument<String>("path")
+            val mimeType = call.argument<String>("mimeType") ?: "*/*"
+            val title = call.argument<String>("title") ?: "Bagikan file"
+            if (path.isNullOrBlank()) {
+              result.error("INVALID_PATH", "Path file kosong", null)
+            } else {
+              try {
+                val file = File(path)
+                val uri = androidx.core.content.FileProvider.getUriForFile(
+                  applicationContext,
+                  "${applicationContext.packageName}.fileprovider",
+                  file,
+                )
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                  type = mimeType
+                  putExtra(Intent.EXTRA_STREAM, uri)
+                  addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(Intent.createChooser(shareIntent, title))
+                result.success(true)
+              } catch (e: Exception) {
+                result.error("SHARE_ERROR", e.message, null)
+              }
+            }
+          }
+          "pickBackupFile" -> {
+            pendingBackupPickerResult = result
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+              addCategory(Intent.CATEGORY_OPENABLE)
+              type = "*/*"
+            }
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, backupPickRequestCode)
+          }
+          else -> result.notImplemented()
+        }
+      }
+  }
+
+  @Deprecated("Deprecated in Java")
+  override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    if (requestCode == backupPickRequestCode) {
+      val pending = pendingBackupPickerResult
+      pendingBackupPickerResult = null
+      if (resultCode == RESULT_OK && data?.data != null) {
+        try {
+          val text = contentResolver.openInputStream(data.data!!)
+            ?.bufferedReader()
+            ?.use { it.readText() }
+          pending?.success(text)
+        } catch (e: Exception) {
+          pending?.error("READ_ERROR", e.message, null)
+        }
+      } else {
+        pending?.success(null)
+      }
+      return
+    }
+    super.onActivityResult(requestCode, resultCode, data)
   }
 
   private fun handleShareIntent(intent: Intent?) {

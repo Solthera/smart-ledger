@@ -9,8 +9,10 @@ import 'data/repositories/wallet_repository.dart';
 import 'services/app_update_service.dart';
 import 'services/bill_notification_service.dart';
 import 'services/category_rule_service.dart';
+import 'services/data_export_service.dart';
 import 'services/dedup_service.dart';
 import 'services/receipt_ocr_service.dart';
+import 'services/wallet_mapper_service.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
@@ -56,19 +58,18 @@ final appUpdateServiceProvider = Provider<AppUpdateService>(
   (ref) => AppUpdateService(),
 );
 
-final updateSourceUrlStreamProvider = StreamProvider<String>((ref) {
-  final db = ref.watch(databaseProvider);
-  return (db.select(
-    db.settings,
-  )..where((s) => s.key.equals('update_source_url')))
-      .watchSingleOrNull()
-      .map((row) => row?.value ?? '');
-});
+final walletMapperServiceProvider = Provider<WalletMapperService>(
+  (ref) => WalletMapperService(ref.watch(databaseProvider)),
+);
+
+final dataExportServiceProvider = Provider<DataExportService>(
+  (ref) => DataExportService(ref.watch(databaseProvider)),
+);
 
 final availableUpdateProvider = FutureProvider<AppUpdateInfo?>((ref) async {
-  final source = await ref.watch(updateSourceUrlStreamProvider.future);
-  if (source.trim().isEmpty) return null;
-  return ref.read(appUpdateServiceProvider).checkForUpdate(source);
+  return ref
+      .read(appUpdateServiceProvider)
+      .checkForUpdate(AppUpdateService.defaultUpdateRepo);
 });
 
 final selectedMonthProvider = StateProvider<DateTime>((ref) {

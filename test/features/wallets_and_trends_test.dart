@@ -83,7 +83,7 @@ void main() {
     expect(find.text('Kopi Kenangan'), findsNothing);
 
     // Return to Beranda and tap Keluar badge -> History shows only expense
-    await tester.tap(find.text('Beranda'));
+    await tester.tap(find.byKey(const Key('nav_tab_beranda')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('home_kpi_out')));
     await tester.pumpAndSettle();
@@ -91,7 +91,7 @@ void main() {
     expect(find.text('Gaji Bulanan'), findsNothing);
 
     // Return to Beranda and tap Saldo block -> opens WalletBalanceDetailScreen
-    await tester.tap(find.text('Beranda'));
+    await tester.tap(find.byKey(const Key('nav_tab_beranda')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('home_saldo_block')));
     await tester.pumpAndSettle();

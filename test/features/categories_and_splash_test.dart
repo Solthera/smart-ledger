@@ -108,7 +108,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Subscription'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('categories_add_top_button')));
+    await tester.tap(find.text('Tambah kategori tagihan'));
     await tester.pumpAndSettle();
     expect(find.text('Tambah kategori'), findsOneWidget);
     expect(find.text('Simpan kategori'), findsOneWidget);

@@ -6,6 +6,7 @@ import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../data/database/app_database.dart';
 import '../../providers.dart';
+import '../../shared/app_bottom_sheet.dart';
 import '../../shared/app_routes.dart';
 import '../../shared/formatters.dart';
 import '../manual_entry/manual_entry_screen.dart';
@@ -42,6 +43,108 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
   }
 
+  Future<void> _openCategoryFilterSheet(
+    List<Category> categories,
+    int? activeCategoryId,
+    String activeDirection,
+  ) async {
+    await showAppBottomSheet<void>(
+      context,
+      builder: (sheetCtx) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          AppSpacing.md,
+          AppSpacing.xl,
+          AppSpacing.xxl,
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.line,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              const Text(
+                'Filter kategori',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.sectionTitle,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    _CategoryFilterRow(
+                      label: 'Semua kategori',
+                      selected:
+                          activeCategoryId == null &&
+                          activeDirection != 'special',
+                      onTap: () {
+                        ref.read(historyCategoryFilterProvider.notifier).state =
+                            null;
+                        if (activeDirection == 'special') {
+                          ref
+                              .read(historyDirectionFilterProvider.notifier)
+                              .state = 'all';
+                        }
+                        Navigator.of(sheetCtx).pop();
+                      },
+                    ),
+                    for (final cat in categories) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      _CategoryFilterRow(
+                        label: cat.name,
+                        icon: AppIcons.fromName(cat.icon),
+                        selected:
+                            activeCategoryId == cat.id &&
+                            activeDirection != 'special',
+                        onTap: () {
+                          ref
+                              .read(historyCategoryFilterProvider.notifier)
+                              .state = cat.id;
+                          if (activeDirection == 'special') {
+                            ref
+                                .read(historyDirectionFilterProvider.notifier)
+                                .state = 'all';
+                          }
+                          Navigator.of(sheetCtx).pop();
+                        },
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.sm),
+                    _CategoryFilterRow(
+                      label: 'Gagal & Refund',
+                      selected: activeDirection == 'special',
+                      isDanger: true,
+                      onTap: () {
+                        ref.read(historyCategoryFilterProvider.notifier).state =
+                            null;
+                        ref
+                            .read(historyDirectionFilterProvider.notifier)
+                            .state = 'special';
+                        Navigator.of(sheetCtx).pop();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final asyncTx = ref.watch(transactionsStreamProvider);
@@ -52,6 +155,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         .toList();
     final categoryFilter = ref.watch(historyCategoryFilterProvider);
     final catNames = {for (final c in categories) c.id: c.name};
+    final dropdownLabel = filter == 'special'
+        ? 'Gagal & Refund'
+        : categoryFilter != null
+            ? (catNames[categoryFilter] ?? 'Kategori')
+            : 'Kategori';
+    final dropdownSelected = filter == 'special' || categoryFilter != null;
 
     return Scaffold(
       backgroundColor: AppColors.paper,
@@ -148,23 +257,16 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   _FilterPill(
-                    label: 'Gagal & Refund',
-                    selected: filter == 'special',
-                    onTap: () => ref
-                        .read(historyDirectionFilterProvider.notifier)
-                        .state = 'special',
-                  ),
-                  for (final cat in filterCategories) ...[
-                    const SizedBox(width: AppSpacing.sm),
-                    _FilterPill(
-                      label: cat.name,
-                      selected: categoryFilter == cat.id,
-                      onTap: () {
-                        ref.read(historyCategoryFilterProvider.notifier).state =
-                            categoryFilter == cat.id ? null : cat.id;
-                      },
+                    key: const Key('history_category_dropdown'),
+                    label: dropdownLabel,
+                    selected: dropdownSelected,
+                    trailingIcon: AppIcons.chevronDown,
+                    onTap: () => _openCategoryFilterSheet(
+                      filterCategories,
+                      categoryFilter,
+                      filter,
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),
@@ -279,11 +381,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 class _FilterPill extends StatelessWidget {
   final String label;
   final bool selected;
+  final IconData? trailingIcon;
   final VoidCallback onTap;
 
   const _FilterPill({
+    super.key,
     required this.label,
     required this.selected,
+    this.trailingIcon,
     required this.onTap,
   });
 
@@ -304,13 +409,91 @@ class _FilterPill extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
           alignment: Alignment.center,
-          child: Text(
-            label,
-            style: AppTextStyles.caption.copyWith(
-              color: selected ? AppColors.paper : AppColors.inkSecondary,
-              fontWeight: FontWeight.w600,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: AppTextStyles.caption.copyWith(
+                  color: selected ? AppColors.paper : AppColors.inkSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (trailingIcon != null) ...[
+                const SizedBox(width: 5),
+                Icon(
+                  trailingIcon,
+                  size: 14,
+                  color: selected ? AppColors.paper : AppColors.inkSecondary,
+                ),
+              ],
+            ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryFilterRow extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final bool selected;
+  final bool isDanger;
+  final VoidCallback onTap;
+
+  const _CategoryFilterRow({
+    required this.label,
+    this.icon,
+    required this.selected,
+    this.isDanger = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = selected
+        ? AppColors.sageTint
+        : isDanger
+            ? AppColors.dangerTint
+            : AppColors.soft;
+    final fg = selected
+        ? AppColors.sageInk
+        : isDanger
+            ? AppColors.danger
+            : AppColors.ink;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.chip),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.md,
+        ),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(AppRadius.chip),
+          border: selected ? Border.all(color: AppColors.sage) : null,
+        ),
+        child: Row(
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 17, color: fg),
+              const SizedBox(width: AppSpacing.sm),
+            ],
+            Expanded(
+              child: Text(
+                label,
+                style: AppTextStyles.body.copyWith(
+                  color: fg,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+            if (selected)
+              const Icon(AppIcons.check, size: 17, color: AppColors.sageInk),
+          ],
         ),
       ),
     );

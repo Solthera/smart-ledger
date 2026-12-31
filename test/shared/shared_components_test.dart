@@ -36,10 +36,11 @@ void main() {
       ),
     );
     expect(find.text('Beranda'), findsOneWidget);
-    expect(find.text('Riwayat'), findsOneWidget);
-    expect(find.text('Inbox'), findsOneWidget);
-    expect(find.text('Tagihan'), findsOneWidget);
-    await tester.tap(find.text('Riwayat'));
+    expect(find.byKey(const Key('nav_tab_beranda')), findsOneWidget);
+    expect(find.byKey(const Key('nav_tab_riwayat')), findsOneWidget);
+    expect(find.byKey(const Key('nav_tab_inbox')), findsOneWidget);
+    expect(find.byKey(const Key('nav_tab_tagihan')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('nav_tab_riwayat')));
     expect(tappedTab, 1);
     await tester.tap(find.byKey(const Key('bottom_nav_fab')));
     expect(tappedFab, isTrue);

@@ -18,6 +18,7 @@ class AppUpdateInfo {
 }
 
 class AppUpdateService {
+  static const defaultUpdateRepo = 'Solthera/smart-ledger';
   static const _channel = MethodChannel('com.catatuang/app_updater');
 
   Future<String> getCurrentVersion() async {

@@ -41,6 +41,7 @@ class _CatatUangAppState extends ConsumerState<CatatUangApp> {
         txRepo: ref.read(transactionRepositoryProvider),
         dedup: ref.read(dedupServiceProvider),
         categoryRules: ref.read(categoryRuleServiceProvider),
+        walletMapper: ref.read(walletMapperServiceProvider),
         billRepo: ref.read(billReminderRepositoryProvider),
         acknowledge: _bridge.acknowledge,
       );

@@ -9,6 +9,7 @@ import '../parser/special_event_detector.dart';
 import 'category_rule_service.dart';
 import 'dedup_service.dart';
 import 'notification_bridge.dart';
+import 'wallet_mapper_service.dart';
 
 class NotificationIngest {
   static Future<void> handle(
@@ -17,6 +18,7 @@ class NotificationIngest {
     TransactionRepository? txRepo,
     DedupService? dedup,
     CategoryRuleService? categoryRules,
+    WalletMapperService? walletMapper,
     BillReminderRepository? billRepo,
   }) async {
     final existingDuplicate = await repo.findRecentDuplicate(
@@ -95,6 +97,11 @@ class NotificationIngest {
             merchant: result.merchant,
             sourceText: e.text.isNotEmpty ? e.text : e.title,
           );
+          final walletId = await walletMapper?.matchWalletId(
+            packageName: e.packageName,
+            title: e.title,
+            sourceText: e.text,
+          );
           await txRepo.addFromNotification(
             amount: result.amount,
             direction: result.direction,
@@ -106,6 +113,7 @@ class NotificationIngest {
             confidence: result.confidence,
             merchant: result.merchant,
             categoryId: categoryId,
+            walletId: walletId,
           );
         }
         await repo.updateStatus(rawId, 'parsed');
@@ -121,6 +129,7 @@ class NotificationIngest {
     TransactionRepository? txRepo,
     DedupService? dedup,
     CategoryRuleService? categoryRules,
+    WalletMapperService? walletMapper,
     BillReminderRepository? billRepo,
     required Future<void> Function(String) acknowledge,
   }) {
@@ -132,6 +141,7 @@ class NotificationIngest {
             txRepo: txRepo,
             dedup: dedup,
             categoryRules: categoryRules,
+            walletMapper: walletMapper,
             billRepo: billRepo,
           );
           final id = event.deliveryId;
