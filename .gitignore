@@ -1,0 +1,55 @@
+# Flutter / Dart / Pub
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+doc/api/
+
+# Android / Gradle / Kotlin
+.gradle/
+android/.gradle/
+android/.kotlin/
+android/captures/
+android/local.properties
+android/key.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
+*.jks
+*.keystore
+*.apk
+*.aab
+
+# IDE & Editors
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets & local env
+.env
+.env.*
+
+# Debug artifacts
+.antislop-pixel/
+
+# Local docs, design drafts & agent configs (excluded from remote)
+docs/
+ui-design/
+DESIGN.md
+AGENTS.md
+CLAUDE.md
+.agents/
+.claude/
