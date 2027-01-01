@@ -13,6 +13,7 @@ class AppBottomNav extends StatelessWidget {
   final ValueChanged<int> onTap;
   final VoidCallback onFabTap;
   final int inboxBadgeCount;
+  final bool isFabActive;
 
   const AppBottomNav({
     super.key,
@@ -20,6 +21,7 @@ class AppBottomNav extends StatelessWidget {
     required this.onTap,
     required this.onFabTap,
     this.inboxBadgeCount = 0,
+    this.isFabActive = false,
   });
 
   void _handleTabTap(int index) {
@@ -98,7 +100,7 @@ class AppBottomNav extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              _AnimatedNavFab(onTap: onFabTap),
+              _AnimatedNavFab(onTap: onFabTap, isActive: isFabActive),
             ],
           ),
         ),
@@ -109,58 +111,96 @@ class AppBottomNav extends StatelessWidget {
 
 class _AnimatedNavFab extends StatefulWidget {
   final VoidCallback onTap;
+  final bool isActive;
 
-  const _AnimatedNavFab({required this.onTap});
+  const _AnimatedNavFab({required this.onTap, this.isActive = false});
 
   @override
   State<_AnimatedNavFab> createState() => _AnimatedNavFabState();
 }
 
-class _AnimatedNavFabState extends State<_AnimatedNavFab> {
+class _AnimatedNavFabState extends State<_AnimatedNavFab>
+    with SingleTickerProviderStateMixin {
   bool _pressed = false;
+  late final AnimationController _tapPulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 340),
+  );
+  late final Animation<double> _pulseScale = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(begin: 1.0, end: 1.10)
+          .chain(CurveTween(curve: Curves.easeOutCubic)),
+      weight: 45,
+    ),
+    TweenSequenceItem(
+      tween: Tween(begin: 1.10, end: 1.0)
+          .chain(CurveTween(curve: Curves.easeOutBack)),
+      weight: 55,
+    ),
+  ]).animate(_tapPulse);
+
+  @override
+  void dispose() {
+    _tapPulse.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Tambah transaksi',
-      child: AnimatedScale(
-        scale: _pressed ? 0.92 : 1.0,
-        duration: const Duration(milliseconds: 140),
-        curve: Curves.easeOutCubic,
-        child: Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          child: InkWell(
-            key: const Key('bottom_nav_fab'),
-            onTapDown: (_) => setState(() => _pressed = true),
-            onTapCancel: () => setState(() => _pressed = false),
-            onTap: () {
-              setState(() => _pressed = false);
-              HapticFeedback.lightImpact();
-              widget.onTap();
-            },
-            customBorder: const CircleBorder(),
-            child: Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: AppColors.charcoal,
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.paper, width: 2),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.charcoal.withValues(alpha: 0.22),
-                    blurRadius: 18,
-                    offset: const Offset(0, 8),
+      label: 'Tambah & Menu',
+      child: ScaleTransition(
+        scale: _pulseScale,
+        child: AnimatedScale(
+          scale: _pressed ? 0.90 : 1.0,
+          duration: const Duration(milliseconds: 130),
+          curve: Curves.easeOutCubic,
+          child: Material(
+            color: Colors.transparent,
+            shape: const CircleBorder(),
+            child: InkWell(
+              key: const Key('bottom_nav_fab'),
+              onTapDown: (_) => setState(() => _pressed = true),
+              onTapCancel: () => setState(() => _pressed = false),
+              onTap: () {
+                setState(() => _pressed = false);
+                _tapPulse.forward(from: 0.0);
+                HapticFeedback.lightImpact();
+                widget.onTap();
+              },
+              customBorder: const CircleBorder(),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: widget.isActive ? AppColors.sage : AppColors.charcoal,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.paper, width: 2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: (widget.isActive
+                              ? AppColors.sage
+                              : AppColors.charcoal)
+                          .withValues(alpha: 0.26),
+                      blurRadius: widget.isActive ? 20 : 18,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                alignment: Alignment.center,
+                child: AnimatedRotation(
+                  turns: widget.isActive ? 0.25 : 0.0,
+                  duration: const Duration(milliseconds: 340),
+                  curve: Curves.easeOutBack,
+                  child: const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CustomPaint(painter: _QuickHubIconPainter()),
                   ),
-                ],
-              ),
-              alignment: Alignment.center,
-              child: const Icon(
-                AppIcons.plus,
-                color: AppColors.paper,
-                size: 22,
+                ),
               ),
             ),
           ),
@@ -168,6 +208,51 @@ class _AnimatedNavFabState extends State<_AnimatedNavFab> {
       ),
     );
   }
+}
+
+/// 1AB-1 Refined icon: 3 soft squircles + proportional mini plus in bottom-right.
+class _QuickHubIconPainter extends CustomPainter {
+  const _QuickHubIconPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 24.0;
+    final paint = Paint()
+      ..color = AppColors.paper
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0 * s
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final r = Radius.circular(2.3 * s);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(3 * s, 3 * s, 7 * s, 7 * s), r),
+      paint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(14 * s, 3 * s, 7 * s, 7 * s), r),
+      paint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(3 * s, 14 * s, 7 * s, 7 * s), r),
+      paint,
+    );
+
+    // Proportional mini plus (5x5 centered at 17.5, 17.5)
+    canvas.drawLine(
+      Offset(17.5 * s, 15 * s),
+      Offset(17.5 * s, 20 * s),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(15 * s, 17.5 * s),
+      Offset(20 * s, 17.5 * s),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _NavPillItem extends StatelessWidget {

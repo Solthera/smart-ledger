@@ -124,6 +124,7 @@ class _SpendingCalendarScreenState
                   ),
                 ),
                 InkWell(
+                  key: const Key('calendar_month_chip'),
                   onTap: () async {
                     final picked = await showMonthPickerSheet(
                       context,
@@ -135,17 +136,32 @@ class _SpendingCalendarScreenState
                     }
                   },
                   borderRadius: BorderRadius.circular(AppRadius.pill),
-                  child: Padding(
+                  child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
+                      horizontal: AppSpacing.md,
                       vertical: 6,
                     ),
-                    child: Text(
-                      formatMonthYear(month),
-                      style: AppTextStyles.caption.copyWith(
-                        color: AppColors.paper,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    decoration: BoxDecoration(
+                      color: AppColors.paper.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          formatMonthYear(month),
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppColors.paper,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          AppIcons.chevronDown,
+                          size: 14,
+                          color: AppColors.paper,
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -178,16 +194,62 @@ class _SpendingCalendarScreenState
         padding: const EdgeInsets.all(AppSpacing.xl),
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Hari tanpa pengeluaran',
-                style: AppTextStyles.sectionTitle,
+              const Expanded(
+                child: Text(
+                  'Hari tanpa pengeluaran',
+                  style: AppTextStyles.sectionTitle,
+                ),
               ),
-              Text(
-                'Ketuk tanggal',
-                style: AppTextStyles.caption.copyWith(
-                  color: AppColors.inkMuted,
+              InkWell(
+                key: const Key('calendar_prev_month'),
+                onTap: () {
+                  ref.read(selectedMonthProvider.notifier).state = DateTime(
+                    month.year,
+                    month.month - 1,
+                  );
+                  setState(() => _selectedDay = null);
+                },
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: const BoxDecoration(
+                    color: AppColors.soft,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    AppIcons.chevronLeft,
+                    size: 16,
+                    color: AppColors.inkSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              InkWell(
+                key: const Key('calendar_next_month'),
+                onTap: () {
+                  ref.read(selectedMonthProvider.notifier).state = DateTime(
+                    month.year,
+                    month.month + 1,
+                  );
+                  setState(() => _selectedDay = null);
+                },
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: const BoxDecoration(
+                    color: AppColors.soft,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    AppIcons.chevronRight,
+                    size: 16,
+                    color: AppColors.inkSecondary,
+                  ),
                 ),
               ),
             ],

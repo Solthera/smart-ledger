@@ -9,6 +9,7 @@ import '../../providers.dart';
 import '../../shared/app_bottom_sheet.dart';
 import '../../shared/app_routes.dart';
 import '../../shared/formatters.dart';
+import '../../shared/month_picker_sheet.dart';
 import '../manual_entry/manual_entry_screen.dart';
 import '../transaction_detail/detail_screen.dart';
 
@@ -21,6 +22,7 @@ class HistoryScreen extends ConsumerStatefulWidget {
 
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   final _searchController = TextEditingController();
+  DateTime? _monthFilter;
 
   @override
   void initState() {
@@ -238,12 +240,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 children: [
                   _FilterPill(
                     label: 'Semua',
-                    selected: filter == 'all' && categoryFilter == null,
+                    selected:
+                        filter == 'all' &&
+                        categoryFilter == null &&
+                        _monthFilter == null,
                     onTap: () {
                       ref.read(historyDirectionFilterProvider.notifier).state =
                           'all';
                       ref.read(historyCategoryFilterProvider.notifier).state =
                           null;
+                      if (_monthFilter != null) {
+                        setState(() => _monthFilter = null);
+                      }
                       if (_searchController.text.isNotEmpty) {
                         _searchController.clear();
                       }
@@ -299,6 +307,24 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       filter,
                     ),
                   ),
+                  const SizedBox(width: AppSpacing.sm),
+                  _FilterPill(
+                    key: const Key('history_month_dropdown'),
+                    label: _monthFilter != null
+                        ? formatMonthYear(_monthFilter!)
+                        : 'Periode',
+                    selected: _monthFilter != null,
+                    trailingIcon: AppIcons.chevronDown,
+                    onTap: () async {
+                      final picked = await showMonthPickerSheet(
+                        context,
+                        initialMonth: _monthFilter ?? DateTime.now(),
+                      );
+                      if (picked != null && mounted) {
+                        setState(() => _monthFilter = picked);
+                      }
+                    },
+                  ),
                 ],
               ),
             ),
@@ -319,6 +345,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     }
                     if (categoryFilter != null &&
                         t.categoryId != categoryFilter) {
+                      return false;
+                    }
+                    if (_monthFilter != null &&
+                        (t.occurredAt.year != _monthFilter!.year ||
+                            t.occurredAt.month != _monthFilter!.month)) {
                       return false;
                     }
                     if (query.isNotEmpty) {

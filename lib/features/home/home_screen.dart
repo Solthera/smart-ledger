@@ -44,6 +44,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   int _previousTabIndex = 0;
   int _slideDirection = 1;
   bool _showExpenseMode = false;
+  bool _quickSheetOpen = false;
   late final AnimationController _tabController =
       AnimationController(
         vsync: this,
@@ -75,8 +76,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _tabController.forward(from: 0.0);
   }
 
-  void _openQuickSheet() {
-    showAppBottomSheet<void>(
+  Future<void> _openQuickSheet() async {
+    setState(() => _quickSheetOpen = true);
+    await showAppBottomSheet<void>(
       context,
       builder: (sheetContext) => Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -195,6 +197,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         ),
       ),
     );
+    if (mounted) {
+      setState(() => _quickSheetOpen = false);
+    }
   }
 
   @override
@@ -246,6 +251,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         currentIndex: _tabIndex,
         inboxBadgeCount:
             ref.watch(needsReviewNotificationsProvider).valueOrNull?.length ?? 0,
+        isFabActive: _quickSheetOpen,
         onTap: _selectTab,
         onFabTap: _openQuickSheet,
       ),
@@ -319,6 +325,7 @@ class _BerandaTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedMonth = ref.watch(selectedMonthProvider);
     final allTx = ref.watch(transactionsStreamProvider).valueOrNull ?? [];
+    final wallets = ref.watch(walletsStreamProvider).valueOrNull ?? [];
     final allCategories = ref.watch(categoriesStreamProvider).valueOrNull ?? [];
     final categories = allCategories.where((c) => c.type == 'out').toList();
     final availableUpdate = ref.watch(availableUpdateProvider).valueOrNull;
@@ -337,7 +344,18 @@ class _BerandaTab extends ConsumerWidget {
     final totalOut = monthTx
         .where((t) => t.direction == 'out')
         .fold<int>(0, (s, t) => s + t.amount);
-    final netBalance = totalIn - totalOut;
+    final initialWalletSum = wallets.fold<int>(
+      0,
+      (s, w) => s + w.initialBalance,
+    );
+    final allTimeIn = allTx
+        .where((t) => t.direction == 'in')
+        .fold<int>(0, (s, t) => s + t.amount);
+    final allTimeOut = allTx
+        .where((t) => t.direction == 'out')
+        .fold<int>(0, (s, t) => s + t.amount);
+    final totalActualBalance = initialWalletSum + allTimeIn - allTimeOut;
+    final hasAnyData = allTx.isNotEmpty || initialWalletSum != 0;
     final isEmpty = monthTx.isEmpty;
 
     return SageHeroScaffold(
@@ -456,7 +474,7 @@ class _BerandaTab extends ConsumerWidget {
                 ),
               ],
             ),
-            if (!isEmpty) ...[
+            if (hasAnyData) ...[
               const SizedBox(height: AppSpacing.md),
               Container(
                 padding: const EdgeInsets.all(3),
@@ -497,9 +515,9 @@ class _BerandaTab extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          showExpenseMode && !isEmpty
+                          showExpenseMode && hasAnyData
                               ? 'Pengeluaran bulan ini'
-                              : 'Saldo bulan ini',
+                              : 'Total saldo',
                           style: AppTextStyles.caption.copyWith(
                             color: AppColors.paper.withValues(alpha: 0.9),
                           ),
@@ -514,11 +532,11 @@ class _BerandaTab extends ConsumerWidget {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      isEmpty
-                          ? 'Rp 0'
-                          : formatRupiah(
-                              showExpenseMode ? totalOut : netBalance,
-                            ),
+                      formatRupiah(
+                        showExpenseMode && hasAnyData
+                            ? totalOut
+                            : totalActualBalance,
+                      ),
                       style: AppTextStyles.heroAmount.copyWith(
                         color: AppColors.paper,
                       ),
@@ -527,7 +545,7 @@ class _BerandaTab extends ConsumerWidget {
                 ),
               ),
             ),
-            if (isEmpty) ...[
+            if (!hasAnyData) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
                 '0 transaksi tercatat bulan ini',
@@ -579,7 +597,7 @@ class _BerandaTab extends ConsumerWidget {
               categories: categories,
               totalOut: totalOut,
               showExpenseMode: showExpenseMode,
-              badgeAmount: showExpenseMode ? totalOut : netBalance,
+              badgeAmount: showExpenseMode ? totalOut : totalActualBalance,
               onSeeAll: () async {
                 if (categories.isEmpty) return;
                 final pickedId = await showCategoryPickerSheet(
